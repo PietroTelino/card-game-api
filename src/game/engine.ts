@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { ADVANCED_IDS, CARDS, CREATURES, DEFAULT_DECKS, EVENTS, HEROES, TUTORIAL_DECK, byId, deckLevel, deckProblem } from './data';
+import { advancedProblem, CARDS, DEFAULT_ADVANCED, CREATURES, DEFAULT_DECKS, EVENTS, HEROES, TUTORIAL_DECK, byId, deckLevel, deckProblem } from './data';
 import { Action, CardInst, Fx, GameState, Mode, Params, Player, Unit } from './types';
 
 export class GameError extends Error { constructor(key: string, public params: Params = {}) { super(key); } }
@@ -28,7 +28,7 @@ export function createGame(seats: Seat[], mode: Mode = 'solo'): GameState {
   if (playerCount < 1 || playerCount > 4) fail('game.playerCount');
   const players: Player[] = seats.map((seat, i) => ({
     index: i, userId: seat.userId, name: seat.name, heroId: null, alive: true, hp: 0, maxHp: 0, threat: 0, tempArmor: 0,
-    deck: [], hand: [], discard: [], weapon: null, attacked: false, abilityUsed: false, creatures: [], graveyard: [], allies: [],
+    deck: [], advanced: [], hand: [], discard: [], weapon: null, attacked: false, abilityUsed: false, creatures: [], graveyard: [], allies: [],
   }));
   const s: GameState = {
     id: randomUUID(), mode, turnDeadline: null, phase: 'heroDraft', players, active: 0,
@@ -36,8 +36,6 @@ export function createGame(seats: Seat[], mode: Mode = 'solo'): GameState {
     creatureDeck: [], eventDeck: shuffle(EVENTS.map((e) => e.id)), advancedDeck: [],
     event: null, eventsDone: 0, eventsToWin: 5, round: 0, rewardQueue: [], rewardOffer: [], scout: false, log: [], fx: [], fxSeq: 0, version: 0, nextUid: 1,
   };
-  for (const id of [...ADVANCED_IDS, ...ADVANCED_IDS]) s.advancedDeck.push(inst(s, id));
-  shuffle(s.advancedDeck);
   log(s, 'log.heroDraft', {});
   if (mode === 'tutorial') {
     // partida curta e previsível: 1 evento calmo, uma Harpia e um Esqueleto
@@ -149,7 +147,7 @@ function offerReward(s: GameState) {
   const next = s.rewardQueue[0];
   if (next === undefined) return concludeEvent(s);
   s.active = next;
-  s.rewardOffer = s.advancedDeck.splice(0, ev(s)!.reward.reveal);
+  s.rewardOffer = s.players[next]!.advanced.splice(0, ev(s)!.reward.reveal);
 }
 function concludeEvent(s: GameState) {
   const e = ev(s)!;
@@ -228,6 +226,10 @@ export function act(s: GameState, a: Action): GameState {
       const problem = deckProblem(ids);
       if (problem) fail(problem.key, problem.params);
       if (deckLevel(ids) > h.level) fail('game.deckLevelTooHigh', { deckLevel: deckLevel(ids), heroLevel: h.level });
+      const adv = a.advanced ?? DEFAULT_ADVANCED;
+      const advProblem = advancedProblem(adv);
+      if (advProblem) fail(advProblem.key, advProblem.params);
+      p.advanced = shuffle(adv.map((id) => inst(s, id)));
       Object.assign(p, { heroId: h.id, hp: h.hp, maxHp: h.hp, threat: h.level + 1 });
       p.deck = s.mode === 'tutorial' ? ids.map((id) => inst(s, id)).reverse() : shuffle(ids.map((id) => inst(s, id)));
       s.heroPool = s.heroPool.filter((id) => id !== h.id);
@@ -267,9 +269,9 @@ export function act(s: GameState, a: Action): GameState {
         fromHand();
         for (let i = 0; i < 2 && t.p.creatures.includes(t.u); i++) strike(s, p, t);
       } else if (eff.type === 'scout') {
-        if (!s.advancedDeck.length) fail('game.advancedEmpty');
+        if (!p.advanced.length) fail('game.advancedEmpty');
         fromHand();
-        s.rewardOffer = s.advancedDeck.splice(0, eff.amount);
+        s.rewardOffer = p.advanced.splice(0, eff.amount);
         s.scout = true;
         log(s, 'log.scout', { player: p.name });
       } else if (eff.type === 'damage') {
@@ -336,7 +338,7 @@ export function act(s: GameState, a: Action): GameState {
         s.rewardOffer = s.rewardOffer.filter((x) => x !== c);
         log(s, 'log.tookReward', { player: p.name, card: `card:${c.defId}` });
       }
-      s.advancedDeck.push(...s.rewardOffer); shuffle(s.advancedDeck);
+      p.advanced.push(...s.rewardOffer); shuffle(p.advanced);
       s.rewardOffer = [];
       if (s.scout) { s.scout = false; break; }
       s.rewardQueue.shift();

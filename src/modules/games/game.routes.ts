@@ -13,7 +13,7 @@ export const gameRouter = Router();
 const hide = (cards: CardInst[], tag: string) => cards.map((_, i) => ({ uid: `${tag}${i}`, defId: 'oculta' }));
 const viewFor = (g: GameState, userId: string): GameState => ({
   ...g,
-  players: g.players.map((p) => (p.userId === userId ? p : { ...p, hand: hide(p.hand, `${p.index}h`), deck: hide(p.deck, `${p.index}d`) })),
+  players: g.players.map((p) => ({ ...p, advanced: hide(p.advanced ?? [], `${p.index}a`) })).map((p) => (p.userId === userId ? p : { ...p, hand: hide(p.hand, `${p.index}h`), deck: hide(p.deck, `${p.index}d`) })),
   advancedDeck: hide(g.advancedDeck, 'a'),
   creatureDeck: g.creatureDeck.map(() => 'oculta'),
   eventDeck: g.eventDeck.map(() => 'oculta'),
@@ -64,8 +64,9 @@ gameRouter.post('/:id/actions', async (req, res) => {
   const g = await load(req.params.id, req.user!.id);
   if (g.players[g.active]!.userId !== req.user!.id) throw new HttpError(403, 'game.notYourTurn', { player: g.players[g.active]!.name });
   // o deck vem da coleção do jogador (ou o padrão, se não mandar deckId)
-  const { cards: _ignored, ...action } = req.body ?? {};
+  const { cards: _ignored, advanced: _ignored2, ...action } = req.body ?? {};
   if (action.type === 'pickHero' && action.deckId) action.cards = (await findUserDeck(String(action.deckId), req.user!.id)).cards;
+  if (action.type === 'pickHero' && action.advancedDeckId) action.advanced = (await findUserDeck(String(action.advancedDeckId), req.user!.id)).cards;
   req.body = action;
   res.json(viewFor(await saveGame(stampTurn(g, apply(g, req.body as Action))), req.user!.id));
 });

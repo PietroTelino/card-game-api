@@ -18,6 +18,11 @@ model User {
     decks         Deck[]
     tutorialCompletedAt DateTime? @map("tutorial_completed_at")
     participations GameParticipant[]
+    gold           Int            @default(0)
+    rubies         Int            @default(0)
+    freePacks      Int            @default(1) @map("free_packs")
+    starterGranted Boolean        @default(false) @map("starter_granted")
+    cards          UserCard[]
 
     @@map("users")
 }
@@ -39,6 +44,7 @@ model Deck {
     userId    String   @map("user_id") @db.Uuid
     user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
     name      String
+    kind      String   @default("starter")
     cards     String[]
     createdAt DateTime @default(now()) @map("created_at")
     updatedAt DateTime @updatedAt @map("updated_at")
@@ -72,4 +78,14 @@ model GameParticipant {
     @@unique([gameId, userId])
     @@index([userId])
     @@map("game_participants")
+}
+
+model UserCard {
+    userId   String @map("user_id") @db.Uuid
+    user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+    cardId   String @map("card_id")
+    quantity Int    @default(0)
+
+    @@id([userId, cardId])
+    @@map("user_cards")
 }

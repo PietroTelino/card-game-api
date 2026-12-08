@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { CARDS, byId, DEFAULT_DECKS } from '../game/data';
+import { advancedProblem, CARDS, byId, DEFAULT_ADVANCED, DEFAULT_DECKS, rollPack } from '../game/data';
 import { act, createGame } from '../game/engine';
 import { GameState } from '../game/types';
 
@@ -75,4 +75,12 @@ assert.equal(tu.phase, 'reward');
 assert.throws(() => act(tu, { type: 'pickReward' }), /tutorial.pickReward/);
 act(tu, { type: 'pickReward', uid: tu.rewardOffer[0]!.uid });
 assert.equal(tu.phase, 'victory');
+// pacotes: 5 cartas e chances próximas das definidas
+const got: Record<string, number> = {};
+for (let i = 0; i < 40000; i++) for (const id of rollPack()) { const r = byId(CARDS, id).rarity; got[r] = (got[r] ?? 0) + 1; }
+assert.equal(rollPack().length, 5);
+const total = 200000;
+for (const [r, p] of Object.entries({ lendaria: 0.025, epica: 0.1, rara: 0.2, incomum: 0.3 })) assert(Math.abs((got[r] ?? 0) / total - p) < 0.01, `chance de ${r}`);
+assert.equal(advancedProblem(DEFAULT_ADVANCED), null);
+assert.match(advancedProblem(DEFAULT_ADVANCED.slice(0, 30))!.key, /advSize/);
 console.log('Testes ok. Resultado das partidas do robô:', results);

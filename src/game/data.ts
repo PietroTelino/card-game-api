@@ -1,4 +1,4 @@
-import { CardDef, CreatureDef, EventDef, HeroDef } from './types';
+import { CardDef, Rarity, CreatureDef, EventDef, HeroDef } from './types';
 
 const ch = (n: string) => `characters/${n}`;
 
@@ -20,9 +20,9 @@ export const HEROES: HeroDef[] = [
 const ART: Record<string, string> = Object.fromEntries(["faisca", "raio", "tempestade", "martelo-trovao", "cajado-xama", "cura", "cura-maior", "julgamento", "maca", "escudo", "chuva-de-gelo", "nevasca", "barreira-gelo", "dardo-arcano", "drenar-vida", "convocar-mortos", "visao", "cajado-aprendiz", "inspiracao", "reflexos", "sabedoria", "postura", "golpe-duplo", "espada-curta", "espada-longa", "funda", "arco-elfico", "adaga", "machado", "lanca-runica", "lamina-vampirica", "toque-vampirico", "bola-de-fogo", "meteoro"].map((id) => [id, `cards/${id}`]));
 
 const W = (id: string, name: string, level: number, attack: number, uses: number, text: string, onAttack?: CardDef['onAttack']): CardDef =>
-  ({ id, name, kind: 'arma', level, attack, uses, text, art: ART[id] ?? 'cards/arma', ...(onAttack ? { onAttack } : {}) });
+  ({ id, name, kind: 'arma', rarity: 'comum', level, attack, uses, text, art: ART[id] ?? 'cards/arma', ...(onAttack ? { onAttack } : {}) });
 const M = (id: string, name: string, level: number, text: string, effect: CardDef['effect']): CardDef =>
-  ({ id, name, kind: 'magia', level, text, art: ART[id] ?? 'cards/magia', effect });
+  ({ id, name, kind: 'magia', rarity: 'comum', level, text, art: ART[id] ?? 'cards/magia', effect });
 
 export const CARDS: CardDef[] = [
   W('adaga', 'Adaga', 1, 1, 3, 'Arma leve e rápida.'),
@@ -104,6 +104,35 @@ export const byId = <T extends { id: string }>(list: T[], id: string): T => {
 
 // regras dos decks montados na coleção
 export const DECK_RULES = { size: 10, maxCopies: 2, maxDecks: 10 };
+export const ADVANCED_RULES = { min: 40, max: 60, maxCopies: 3, maxDecks: 10 };
+export const DEFAULT_ADVANCED = [...ADVANCED_IDS, ...ADVANCED_IDS, ...ADVANCED_IDS];
+
+// raridade e loja
+const RARITY: Record<Rarity, string[]> = {
+  comum: ['adaga', 'espada-curta', 'maca', 'funda', 'faisca', 'cura', 'escudo', 'reflexos', 'postura', 'dardo-arcano'],
+  incomum: ['machado', 'cajado-xama', 'cajado-aprendiz', 'lanca-runica', 'bola-de-fogo', 'chuva-de-gelo', 'conhecimento', 'toque-vampirico', 'inspiracao', 'golpe-duplo', 'visao', 'raio'],
+  rara: ['espada-longa', 'arco-elfico', 'drenar-vida', 'sabedoria', 'barreira-gelo', 'cura-maior', 'convocar-mortos'],
+  epica: ['lamina-vampirica', 'martelo-trovao', 'tempestade', 'meteoro'],
+  lendaria: ['lamina-dragao', 'julgamento', 'nevasca'],
+};
+for (const c of CARDS) c.rarity = (Object.keys(RARITY) as Rarity[]).find((r) => RARITY[r].includes(c.id)) ?? 'comum';
+export const PACK = { size: 5, gold: 100, rubies: 10, rates: { lendaria: 0.025, epica: 0.1, rara: 0.2, incomum: 0.3, comum: 0.375 } as Record<Rarity, number> };
+export const GOLD_PER_WIN = 10;
+export function rollPack(rand = Math.random): string[] {
+  return Array.from({ length: PACK.size }, () => {
+    let r = rand(), rarity: Rarity = 'comum';
+    for (const k of ['lendaria', 'epica', 'rara', 'incomum'] as Rarity[]) { if (r < PACK.rates[k]) { rarity = k; break; } r -= PACK.rates[k]; }
+    const pool = RARITY[rarity];
+    return pool[Math.floor(rand() * pool.length)]!;
+  });
+}
+export function advancedProblem(cards: unknown): { key: string; params?: Record<string, string | number> } | null {
+  if (!Array.isArray(cards) || cards.some((c) => typeof c !== 'string' || !CARDS.some((d) => d.id === c))) return { key: 'deck.invalid' };
+  if (cards.length < ADVANCED_RULES.min || cards.length > ADVANCED_RULES.max) return { key: 'deck.advSize', params: { min: ADVANCED_RULES.min, max: ADVANCED_RULES.max } };
+  const count: Record<string, number> = {};
+  for (const id of cards as string[]) if ((count[id] = (count[id] ?? 0) + 1) > ADVANCED_RULES.maxCopies) return { key: 'deck.maxCopies', params: { max: ADVANCED_RULES.maxCopies, card: byId(CARDS, id).name } };
+  return null;
+}
 export const DEFAULT_DECKS: Record<number, string[]> = {
   1: ['adaga', 'espada-curta', 'maca', 'faisca', 'faisca', 'dardo-arcano', 'cura', 'escudo', 'reflexos', 'golpe-duplo'],
   2: ['machado', 'espada-curta', 'faisca', 'bola-de-fogo', 'raio', 'cura', 'escudo', 'inspiracao', 'golpe-duplo', 'toque-vampirico'],

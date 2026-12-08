@@ -3,7 +3,8 @@ import express, { NextFunction, Request, Response, Router } from 'express';
 import { env } from './config/env';
 import { HttpError } from './errors';
 import { langOf, tr } from './i18n';
-import { ADVANCED_IDS, CARDS, CREATURES, DECK_RULES, DEFAULT_DECKS, EVENTS, HEROES, STARTER_IDS } from './game/data';
+import { ADVANCED_IDS, ADVANCED_RULES, CARDS, CREATURES, DECK_RULES, DEFAULT_DECKS, EVENTS, HEROES, PACK, STARTER_IDS } from './game/data';
+import { collectionRouter } from './modules/collection/collection.routes';
 import { GameError } from './game/engine';
 import { authRouter } from './modules/auth/auth.routes';
 import { deckRouter } from './modules/decks/deck.routes';
@@ -16,12 +17,13 @@ app.use(cors({ origin: env.frontendUrl }));
 app.use(express.json());
 
 const api = Router();
-api.get('/catalog', (_req, res) => { res.json({ heroes: HEROES, cards: CARDS, creatures: CREATURES, events: EVENTS, starterIds: STARTER_IDS, advancedIds: ADVANCED_IDS, deckRules: DECK_RULES, defaultDecks: DEFAULT_DECKS }); });
+api.get('/catalog', (_req, res) => { res.json({ heroes: HEROES, cards: CARDS, creatures: CREATURES, events: EVENTS, starterIds: STARTER_IDS, advancedIds: ADVANCED_IDS, deckRules: DECK_RULES, advancedRules: ADVANCED_RULES, pack: PACK, defaultDecks: DEFAULT_DECKS }); });
 api.use('/auth', authRouter);
 api.use('/rooms', roomRouter);
 api.use('/games', gameRouter);
 api.use('/decks', deckRouter);
 api.use('/stats', statsRouter);
+api.use('/collection', collectionRouter);
 app.use('/api', api);
 
 app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {

@@ -1,4 +1,5 @@
 import { prisma } from '../prisma';
+import { GOLD_PER_WIN } from './data';
 import { GameState } from './types';
 
 // partidas ficam no banco; o cache só evita ler o banco a cada consulta (1,5 s por jogador)
@@ -16,7 +17,9 @@ export async function saveGame(g: GameState) {
   });
   if (finishedAt) {
     for (const p of g.players) {
-      await prisma.gameParticipant.updateMany({ where: { gameId: g.id, userId: p.userId }, data: { heroId: p.heroId, won: g.phase === 'victory' } });
+      // won: null garante que o resultado (e o ouro) só é registrado uma vez
+      const r = await prisma.gameParticipant.updateMany({ where: { gameId: g.id, userId: p.userId, won: null }, data: { heroId: p.heroId, won: g.phase === 'victory' } });
+      if (r.count && g.phase === 'victory' && g.mode !== 'tutorial') await prisma.user.update({ where: { id: p.userId }, data: { gold: { increment: GOLD_PER_WIN } } });
     }
     if (g.mode === 'tutorial' && g.phase === 'victory') {
       await prisma.user.updateMany({ where: { id: g.players[0]!.userId, tutorialCompletedAt: null }, data: { tutorialCompletedAt: new Date() } });

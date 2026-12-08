@@ -9,8 +9,9 @@ export type Effect =
   | { type: 'scout'; amount: number }
   | { type: 'doubleStrike' };
 
+export type Rarity = 'comum' | 'incomum' | 'rara' | 'epica' | 'lendaria';
 export interface CardDef {
-  id: string; name: string; kind: 'arma' | 'magia'; level: number; text: string; art: string;
+  id: string; name: string; kind: 'arma' | 'magia'; level: number; text: string; art: string; rarity: Rarity;
   attack?: number; uses?: number; onAttack?: { draw?: number; lifesteal?: number };
   effect?: Effect;
 }
@@ -39,7 +40,7 @@ export interface Unit { uid: string; defId: string; name: string; attack: number
 export interface Player {
   index: number; userId: string; name: string; heroId: string | null; alive: boolean;
   hp: number; maxHp: number; threat: number; tempArmor: number;
-  deck: CardInst[]; hand: CardInst[]; discard: CardInst[];
+  deck: CardInst[]; advanced: CardInst[]; hand: CardInst[]; discard: CardInst[];
   weapon: { card: CardInst; usesLeft: number } | null;
   attacked: boolean; abilityUsed: boolean;
   creatures: Unit[]; graveyard: Unit[]; allies: Unit[];
@@ -55,7 +56,7 @@ export interface GameState {
   log: LogEntry[]; fx: Fx[]; fxSeq: number; version: number; nextUid: number;
 }
 export type Action =
-  | { type: 'pickHero'; heroId: string; deckId?: string; cards?: string[] }
+  | { type: 'pickHero'; heroId: string; deckId?: string; cards?: string[]; advancedDeckId?: string; advanced?: string[] }
   | { type: 'playCard'; uid: string; targetUid?: string; discardUid?: string }
   | { type: 'attack'; targetUid: string }
   | { type: 'ability'; targetUid?: string }
